@@ -56,6 +56,8 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.POST,"/auth/user/login","/auth/admin/login")
                 .permitAll()
+                .requestMatchers(HttpMethod.GET,"/categories")
+                .permitAll()
                 .anyRequest()
                 .authenticated()
             )
