@@ -16,7 +16,7 @@ import net.coobird.thumbnailator.geometry.Positions;
 import net.coobird.thumbnailator.tasks.UnsupportedFormatException;
 
 @Service 
-public class ProductImageService implements  WebMvcConfigurer{
+public class ProductImageService{
 
     @Value ("${app.upload-dir:uploads}")
     private String uploadDir;
