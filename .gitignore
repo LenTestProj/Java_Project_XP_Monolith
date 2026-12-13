@@ -32,3 +32,8 @@ build/
 ### VS Code ###
 .vscode/
 test.txt
+
+# JVM crash and diagnostic logs
+hs_err_pid*.log
+replay_pid*.log
+*.hprof

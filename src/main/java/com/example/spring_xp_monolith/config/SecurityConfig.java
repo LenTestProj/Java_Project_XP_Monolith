@@ -51,7 +51,10 @@ public class SecurityConfig {
             )
 
             .authenticationProvider(provider)
-            .authorizeHttpRequests(request -> request             
+            .authorizeHttpRequests(request -> request
+                    // Allow Actuator health check without authentication
+                .requestMatchers("/actuator/health")
+                .permitAll()
                 .requestMatchers("/register","/user","/admin-users","/error")
                 .permitAll()
                 .requestMatchers(HttpMethod.POST,"/auth/user/login","/auth/admin/login")

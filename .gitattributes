@@ -1,2 +1,7 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+
+# AWS CodeDeploy
+*.sh text eol=lf
+appspec.yml text eol=lf
+
