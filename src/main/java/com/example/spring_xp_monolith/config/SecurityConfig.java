@@ -61,6 +61,9 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.GET,"/categories")
                 .permitAll()
+                // Allow public access to uploaded images
+                .requestMatchers("/uploads/**")
+                .permitAll()
                 .anyRequest()
                 .authenticated()
             )
