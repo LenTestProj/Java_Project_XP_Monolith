@@ -16,7 +16,7 @@ fi
 
 STATE_FILE="$APP_ROOT/deployment-state/$DEPLOYMENT_ID.previous"
 
-# Check whether a previous release was recorded
+# Check whether previous release information exists
 if [ ! -f "$STATE_FILE" ]; then
     echo "ERROR: Previous release information not found"
     exit 1
@@ -24,32 +24,41 @@ fi
 
 PREVIOUS_RELEASE=$(cat "$STATE_FILE")
 
-# Handle deployments without a previous release
+# Handle first deployment (no previous release)
 if [ -z "$PREVIOUS_RELEASE" ]; then
-    echo "No previous release available. Stopping application."
+    echo "No previous release available."
+    echo "Stopping application..."
+
     systemctl stop java-xp-monolith || true
+
+    # Remove failed current symlink
+    if [ -L "$CURRENT_LINK" ]; then
+        rm -f "$CURRENT_LINK"
+    fi
+
+    echo "First deployment rollback completed."
     exit 0
 fi
 
-# Verify the previous release
+# Verify previous release
 if [ ! -f "$PREVIOUS_RELEASE/app.jar" ]; then
     echo "ERROR: Previous release JAR not found"
     exit 1
 fi
 
-# Create a temporary symlink to the previous release
+# Create temporary symlink to previous release
 rm -f "$TEMP_LINK"
 ln -s "$PREVIOUS_RELEASE" "$TEMP_LINK"
 
-# Atomically restore the previous release
+# Atomically restore previous release
 mv -Tf "$TEMP_LINK" "$CURRENT_LINK"
 
 echo "Restored previous release: $PREVIOUS_RELEASE"
 
-# Restart Spring Boot using the previous release
+# Restart Spring Boot using previous release
 systemctl restart java-xp-monolith
 
-# Verify that the previous application is active
+# Verify previous application is active
 if ! systemctl is-active --quiet java-xp-monolith; then
     echo "ERROR: Previous application failed to start"
     exit 1

@@ -1,0 +1,146 @@
+name: Java XP Monolith - Production Deployment
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      # 1. Checkout source code
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      # 2. Configure Java 17
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 3. Build Spring Boot application
+      - name: Build Spring Boot application
+        run: |
+          chmod +x mvnw
+          ./mvnw clean package -DskipTests
+
+      # 4. Prepare CodeDeploy deployment package
+      - name: Prepare deployment package
+        run: |
+          set -e
+
+          rm -rf deployment-package deployment.zip
+
+          mkdir -p deployment-package/scripts
+
+          # Copy AppSpec file to ZIP root
+          cp appspec.yml deployment-package/
+
+          # Copy built JAR with standard name
+          cp target/spring_xp_monolith-0.0.1-SNAPSHOT.jar \
+             deployment-package/app.jar
+
+          # Copy deployment scripts
+          cp scripts/*.sh deployment-package/scripts/
+
+          # Make lifecycle scripts executable
+          chmod +x deployment-package/scripts/*.sh
+
+          # Create deployment ZIP
+          cd deployment-package
+          zip -r ../deployment.zip .
+
+      # 5. Configure AWS credentials using GitHub OIDC
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # 6. Upload deployment package to S3
+      - name: Upload deployment package to S3
+        env:
+          S3_DEPLOYMENT_BUCKET: ${{ vars.S3_DEPLOYMENT_BUCKET }}
+        run: |
+          set -e
+
+          aws s3api put-object \
+            --bucket "$S3_DEPLOYMENT_BUCKET" \
+            --key "releases/$GITHUB_SHA/deployment.zip" \
+            --body deployment.zip
+
+      # 7. Create AWS CodeDeploy deployment
+      - name: Create CodeDeploy deployment
+        id: create_deployment
+        env:
+          S3_DEPLOYMENT_BUCKET: ${{ vars.S3_DEPLOYMENT_BUCKET }}
+          CODEDEPLOY_APPLICATION: ${{ vars.CODEDEPLOY_APPLICATION }}
+          CODEDEPLOY_DEPLOYMENT_GROUP: ${{ vars.CODEDEPLOY_DEPLOYMENT_GROUP }}
+        run: |
+          set -e
+
+          DEPLOYMENT_ID=$(aws deploy create-deployment \
+            --application-name "$CODEDEPLOY_APPLICATION" \
+            --deployment-group-name "$CODEDEPLOY_DEPLOYMENT_GROUP" \
+            --s3-location "bucket=$S3_DEPLOYMENT_BUCKET,key=releases/$GITHUB_SHA/deployment.zip,bundleType=zip" \
+            --description "GitHub Actions deployment $GITHUB_SHA" \
+            --query deploymentId \
+            --output text)
+
+          echo "Created deployment: $DEPLOYMENT_ID"
+
+          echo "deployment_id=$DEPLOYMENT_ID" >> "$GITHUB_OUTPUT"
+
+      # 8. Wait for deployment result
+      - name: Wait for deployment result
+        env:
+          DEPLOYMENT_ID: ${{ steps.create_deployment.outputs.deployment_id }}
+        run: |
+          set -e
+
+          echo "Waiting for CodeDeploy..."
+
+          for attempt in $(seq 1 150)
+          do
+            STATUS=$(aws deploy get-deployment \
+              --deployment-id "$DEPLOYMENT_ID" \
+              --query 'deploymentInfo.status' \
+              --output text)
+
+            echo "Attempt $attempt: $STATUS"
+
+            case "$STATUS" in
+              Succeeded)
+                echo "Deployment completed successfully."
+                exit 0
+                ;;
+
+              Failed|Stopped)
+                echo "Deployment failed."
+
+                aws deploy get-deployment \
+                  --deployment-id "$DEPLOYMENT_ID" \
+                  --query 'deploymentInfo.errorInformation' \
+                  --output json
+
+                exit 1
+                ;;
+            esac
+
+            sleep 10
+          done
+
+          echo "ERROR: Deployment monitoring timed out."
+          exit 1

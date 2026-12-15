@@ -3,12 +3,12 @@
 set -e
 
 APP_ROOT="/opt/java-xp-monolith"
-APP_URL="http://127.0.0.1:8080/"
+APP_URL="http://127.0.0.1:8080/actuator/health"
 MAX_ATTEMPTS=30
 
 echo "Starting ValidateService hook..."
 
-# Check whether Spring Boot responds
+# Check whether Spring Boot health endpoint responds
 for attempt in $(seq 1 "$MAX_ATTEMPTS")
 do
     HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
@@ -18,8 +18,8 @@ do
 
     echo "Attempt $attempt: HTTP status $HTTP_CODE"
 
-    if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "401" ]; then
-        echo "Application is responding successfully."
+    if [ "$HTTP_CODE" = "200" ]; then
+        echo "Application health check successful."
         echo "ValidateService completed successfully."
         exit 0
     fi
@@ -27,7 +27,7 @@ do
     sleep 2
 done
 
-echo "ERROR: Application did not respond successfully."
+echo "ERROR: Application health check failed."
 echo "Initiating rollback to the previous release..."
 
 # Restore the previous release
