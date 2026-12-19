@@ -1,6 +1,5 @@
 package com.example.spring_xp_monolith.config;
 
-
 import org.springframework.beans.factory.annotation.Autowired;
 
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
