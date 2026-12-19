@@ -2,7 +2,6 @@
 
 set -e
 
-APP_ROOT="/opt/java-xp-monolith"
 APP_URL="http://127.0.0.1:8080/actuator/health"
 MAX_ATTEMPTS=30
 
@@ -28,12 +27,7 @@ do
 done
 
 echo "ERROR: Application health check failed."
-echo "Initiating rollback to the previous release..."
+echo "Reporting failure to AWS CodeDeploy."
 
-# Restore the previous release
-/bin/bash "$APP_ROOT/deployment-scripts/rollback.sh"
-
-echo "Rollback command completed."
-
-# Mark deployment validation as failed
+# Let CodeDeploy handle automatic rollback
 exit 1

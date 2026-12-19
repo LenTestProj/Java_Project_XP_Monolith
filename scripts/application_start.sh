@@ -27,14 +27,12 @@ echo "Activated release: $RELEASE_DIR"
 # Restart Spring Boot
 if ! systemctl restart java-xp-monolith; then
     echo "ERROR: Application restart failed"
-    /bin/bash "$APP_ROOT/deployment-scripts/rollback.sh"
     exit 1
 fi
 
 # Check systemd service state
 if ! systemctl is-active --quiet java-xp-monolith; then
     echo "ERROR: Spring Boot service is not active"
-    /bin/bash "$APP_ROOT/deployment-scripts/rollback.sh"
     exit 1
 fi
 
