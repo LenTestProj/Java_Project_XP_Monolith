@@ -7,18 +7,15 @@ MAX_ATTEMPTS=30
 
 echo "Starting ValidateService hook..."
 
-# Check whether Spring Boot health endpoint responds
 for attempt in $(seq 1 "$MAX_ATTEMPTS")
 do
-    HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
-        --connect-timeout 3 \
-        --max-time 5 \
-        "$APP_URL" || true)
+    RESPONSE=$(curl -s --connect-timeout 3 --max-time 5 "$APP_URL" || true)
 
-    echo "Attempt $attempt: HTTP status $HTTP_CODE"
+    echo "Attempt $attempt: $RESPONSE"
 
-    if [ "$HTTP_CODE" = "200" ]; then
-        echo "Application health check successful."
+    if echo "$RESPONSE" | jq -e '.status == "UP"' > /dev/null 2>&1; then
+
+        echo "Application and database health check successful."
         echo "ValidateService completed successfully."
         exit 0
     fi
@@ -26,8 +23,6 @@ do
     sleep 2
 done
 
-echo "ERROR: Application health check failed."
+echo "ERROR: Application or database health check failed."
 echo "Reporting failure to AWS CodeDeploy."
-
-# Let CodeDeploy handle automatic rollback
 exit 1
