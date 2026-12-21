@@ -4,9 +4,16 @@ set -e
 
 APP_ROOT="/opt/java-xp-monolith"
 STAGING_JAR="$APP_ROOT/staging/app.jar"
-RELEASE_DIR="$APP_ROOT/releases/$DEPLOYMENT_ID"
 
 echo "Starting AfterInstall hook..."
+
+# Verify deployment ID
+if [ -z "$DEPLOYMENT_ID" ]; then
+    echo "ERROR: DEPLOYMENT_ID is missing"
+    exit 1
+fi
+
+RELEASE_DIR="$APP_ROOT/releases/$DEPLOYMENT_ID"
 
 # Verify that the staged JAR exists
 if [ ! -f "$STAGING_JAR" ]; then
